@@ -5,7 +5,7 @@ const path = require('path');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));  // ← THIS IS THE FIX
+app.use(express.json({ limit: '100mb' }));  // ← CHANGED FROM 10mb TO 50mb
 
 const PLAN_FILE = path.join(__dirname, 'plan.json');
 const DB_FILE = path.join(__dirname, 'database.json');
@@ -19,7 +19,9 @@ function writePlan(data) {
   fs.writeFileSync(PLAN_FILE, JSON.stringify(data, null, 2));
 }
 
-app.get('/api/plan', (req, res) => res.json(readPlan()));
+app.get('/api/plan', (req, res) => {
+  res.json(readPlan());
+});
 
 app.post('/api/plan', (req, res) => {
   const { plan, lastModified } = req.body;
@@ -39,13 +41,16 @@ function readDatabase() {
 }
 
 app.get('/api/database', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+  res.set('Surrogate-Control', 'no-store');
   res.json(readDatabase());
 });
 
 app.post('/api/database', (req, res) => {
   const { meals, ingredients, methods, lastModified } = req.body;
   if (!meals) return res.status(400).json({ error: 'Missing meals array' });
-
   const current = readDatabase();
   if (lastModified > current.lastModified) {
     fs.writeFileSync(DB_FILE, JSON.stringify({ meals, ingredients, methods, lastModified }, null, 2));
