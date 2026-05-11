@@ -7,42 +7,57 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const DATA_FILE = path.join(__dirname, 'plan.json');
+const PLAN_FILE = path.join(__dirname, 'plan.json');
+const DB_FILE = path.join(__dirname, 'database.json');
 
-// Read stored plan
+// ---- Plan endpoints (unchanged) ----
 function readPlan() {
-  try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    return JSON.parse(raw);
-  } catch {
-    return { plan: {}, lastModified: 0 };
-  }
+  try { return JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8')); }
+  catch { return { plan: {}, lastModified: 0 }; }
 }
 
-// Write plan to file
 function writePlan(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(PLAN_FILE, JSON.stringify(data, null, 2));
 }
 
-// GET /api/plan – retrieve the current plan
-app.get('/api/plan', (req, res) => {
-  res.json(readPlan());
-});
+app.get('/api/plan', (req, res) => res.json(readPlan()));
 
-// POST /api/plan – update the plan (only if newer)
 app.post('/api/plan', (req, res) => {
   const { plan, lastModified } = req.body;
-  if (!plan || !lastModified) {
-    return res.status(400).json({ error: 'Missing plan or lastModified' });
-  }
+  if (!plan || !lastModified) return res.status(400).json({ error: 'Missing data' });
+
   const current = readPlan();
   if (lastModified > current.lastModified) {
     writePlan({ plan, lastModified });
     res.json({ success: true });
   } else {
-    res.json({ success: false, message: 'Outdated – plan not updated' });
+    res.json({ success: false, message: 'Outdated' });
+  }
+});
+
+// ---- Database endpoints (NEW) ----
+
+function readDatabase() {
+  try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
+  catch { return { meals: [], ingredients: {}, methods: {}, lastModified: 0 }; }
+}
+
+app.get('/api/database', (req, res) => {
+  res.json(readDatabase());
+});
+
+app.post('/api/database', (req, res) => {
+  const { meals, ingredients, methods, lastModified } = req.body;
+  if (!meals) return res.status(400).json({ error: 'Missing meals array' });
+
+  const current = readDatabase();
+  if (lastModified > current.lastModified) {
+    fs.writeFileSync(DB_FILE, JSON.stringify({ meals, ingredients, methods, lastModified }, null, 2));
+    res.json({ success: true });
+  } else {
+    res.json({ success: false, message: 'Outdated – database not updated' });
   }
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Prepify backend running on port ${PORT}`));
+app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
