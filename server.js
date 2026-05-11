@@ -5,12 +5,11 @@ const path = require('path');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));  // ← THIS IS THE FIX
 
 const PLAN_FILE = path.join(__dirname, 'plan.json');
 const DB_FILE = path.join(__dirname, 'database.json');
 
-// ---- Plan endpoints (unchanged) ----
 function readPlan() {
   try { return JSON.parse(fs.readFileSync(PLAN_FILE, 'utf8')); }
   catch { return { plan: {}, lastModified: 0 }; }
@@ -25,7 +24,6 @@ app.get('/api/plan', (req, res) => res.json(readPlan()));
 app.post('/api/plan', (req, res) => {
   const { plan, lastModified } = req.body;
   if (!plan || !lastModified) return res.status(400).json({ error: 'Missing data' });
-
   const current = readPlan();
   if (lastModified > current.lastModified) {
     writePlan({ plan, lastModified });
@@ -34,8 +32,6 @@ app.post('/api/plan', (req, res) => {
     res.json({ success: false, message: 'Outdated' });
   }
 });
-
-// ---- Database endpoints (NEW) ----
 
 function readDatabase() {
   try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); }
